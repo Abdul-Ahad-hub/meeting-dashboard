@@ -1,4 +1,4 @@
-/** Shapes returned by the Engagement Analysis System backend (`/engagement/me/*`). */
+/** Shapes returned by the Google Meet Wrapper backend (`/engagement/me/*`). */
 
 export type SessionDTO = {
   sessionId: string
@@ -34,14 +34,14 @@ export type RecordDTO = {
   windowIndex: number
   engagementScore: number | null
   engagementLabel: string
-  status: 'inferred' | 'skipped' | string
+  status: 'inferred' | 'skipped' | 'pending' | 'failed' | string
   skipReason: string | null
   framesFilled: number
   faceFrames: number
   partial: boolean
   startTime: string
   endTime: string
-  createdAt: string
+  createdAt?: string
 }
 
 export type SessionReportDTO = {
@@ -49,7 +49,7 @@ export type SessionReportDTO = {
   records: RecordDTO[]
 }
 
-export type WindowState = 'engaged' | 'not-engaged' | 'no-face'
+export type WindowState = 'engaged' | 'not-engaged' | 'no-face' | 'pending' | 'failed'
 
 /** A window after interpretation: a state plus a 0-100 engagement value (null if not inferred). */
 export type Window = {

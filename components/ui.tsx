@@ -7,7 +7,7 @@ const TONE_CLASS: Record<Tone, string> = {
   good: 'bg-good-tonal text-good',
   warn: 'bg-warn-tonal text-warn',
   bad: 'bg-bad-tonal text-bad',
-  neutral: 'bg-surface-2 text-ink-2',
+  neutral: 'bg-surface-3 text-ink-2',
 }
 
 export const TONE_SOLID: Record<Tone, string> = {
@@ -19,10 +19,12 @@ export const TONE_SOLID: Record<Tone, string> = {
 
 export function Chip({
   tone = 'neutral',
+  dot = false,
   children,
   className,
 }: {
   tone?: Tone
+  dot?: boolean
   children: ReactNode
   className?: string
 }) {
@@ -34,6 +36,13 @@ export function Chip({
         className,
       )}
     >
+      {dot && (
+        <span
+          className="size-1.5 shrink-0 rounded-full"
+          style={{ background: TONE_SOLID[tone] }}
+          aria-hidden
+        />
+      )}
       {children}
     </span>
   )
@@ -129,10 +138,10 @@ export function buttonClass(variant: 'filled' | 'tonal' | 'text' | 'outlined' = 
   const base =
     'focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50'
   const variants = {
-    filled: 'bg-blue text-blue-on hover:bg-blue-hover',
-    tonal: 'bg-blue-tonal text-blue-tonal-ink hover:brightness-95',
-    text: 'text-blue hover:bg-blue-tonal/40 px-3',
-    outlined: 'border border-line text-blue hover:bg-blue-tonal/30',
+    filled: 'bg-blue text-blue-on shadow-xs hover:bg-blue-hover',
+    tonal: 'bg-blue-tonal text-blue-tonal-ink hover:bg-blue-tonal-hover',
+    text: 'text-blue hover:bg-blue-tonal/60 px-3',
+    outlined: 'border border-line bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink',
   }
   return cn(base, variants[variant])
 }

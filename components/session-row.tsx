@@ -31,13 +31,15 @@ export function SessionRow({ session }: { session: SessionDTO }) {
         <Video className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-mono text-sm text-ink">{meetingLabel(session)}</span>
+        <span className="block truncate font-mono text-[13.5px] font-medium text-ink">
+          {meetingLabel(session)}
+        </span>
         <span className="block truncate text-xs text-ink-3">
           {formatTime(start)} · {formatDuration(sessionDurationSeconds(session))}
           {session.role ? ` · ${session.role}` : ''}
         </span>
       </span>
-      <Chip tone={tone}>
+      <Chip tone={tone} dot={score !== null}>
         {score === null ? scoreLabel(score) : `${scoreLabel(score)} · ${score}`}
       </Chip>
       <ChevronRight className="hidden size-5 text-ink-3 transition-transform group-hover:translate-x-0.5 sm:block" />

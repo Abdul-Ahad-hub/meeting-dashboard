@@ -3,36 +3,39 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Google Workspace / Meet inspired design tokens (Material 3 flavour).
- * Light is the default; `.dark` on <html> switches to the Meet dark palette.
+ * Google Meet Material Design 3 tokens — aligned with meet-recorder-extension
+ * (popup.css & options.html). Light is default; `.dark` switches to Meet dark palette.
  */
 :root {
   color-scheme: light;
   --bg: #f8fafd;
   --surface: #ffffff;
-  --surface-2: #f1f4f9;
-  --surface-3: #e9eef6;
+  --surface-2: #f8fafd;
+  --surface-3: #eef0f2;
   --border: #dadce0;
   --border-subtle: #e8eaed;
-  --text: #1f1f1f;
-  --text-2: #444746;
-  --text-3: #747775;
-  --blue: #0b57d0;
-  --blue-hover: #0842a0;
+  --text: #202124;
+  --text-2: #5f6368;
+  --text-3: #80868b;
+  --blue: #1a73e8;
+  --blue-hover: #1557b0;
   --blue-on: #ffffff;
-  --blue-tonal: #d3e3fd;
-  --blue-tonal-text: #041e49;
+  --blue-tonal: #e8f0fe;
+  --blue-tonal-hover: #d2e3fc;
+  --blue-tonal-text: #1967d2;
   --green: #137333;
-  --green-tonal: #c4eed0;
+  --green-tonal: #e6f4ea;
+  --green-border: #ceead6;
   --green-solid: #1e8e3e;
-  --red: #b3261e;
-  --red-tonal: #f9dedc;
+  --red: #c5221f;
+  --red-tonal: #fce8e6;
+  --red-border: #f5c2c0;
   --red-solid: #d93025;
   --amber: #b06000;
-  --amber-tonal: #fde293;
+  --amber-tonal: #fef7e0;
   --amber-solid: #f9ab00;
   --grid: #e8eaed;
-  --shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 .dark {
@@ -41,27 +44,30 @@
   --surface: #1e1f20;
   --surface-2: #282a2c;
   --surface-3: #333537;
-  --border: #444746;
+  --border: #3c4043;
   --border-subtle: #2d2f31;
-  --text: #e3e3e3;
-  --text-2: #c4c7c5;
-  --text-3: #8e918f;
-  --blue: #a8c7fa;
-  --blue-hover: #d3e3fd;
-  --blue-on: #062e6f;
-  --blue-tonal: #0842a0;
-  --blue-tonal-text: #d3e3fd;
-  --green: #6dd58c;
-  --green-tonal: #0f5223;
+  --text: #e8eaed;
+  --text-2: #9aa0a6;
+  --text-3: #80868b;
+  --blue: #8ab4f8;
+  --blue-hover: #aecbfa;
+  --blue-on: #202124;
+  --blue-tonal: #1f3760;
+  --blue-tonal-hover: #274472;
+  --blue-tonal-text: #d2e3fc;
+  --green: #81c995;
+  --green-tonal: #132a1c;
+  --green-border: #1e4620;
   --green-solid: #34a853;
-  --red: #f2b8b5;
-  --red-tonal: #601410;
+  --red: #f28b82;
+  --red-tonal: #3c1917;
+  --red-border: #692623;
   --red-solid: #f28b82;
   --amber: #fdd663;
-  --amber-tonal: #4d3800;
+  --amber-tonal: #3a2e08;
   --amber-solid: #fdd663;
   --grid: #2d2f31;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 3px 1px rgba(0, 0, 0, 0.4);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 @theme inline {
@@ -78,19 +84,23 @@
   --color-blue-hover: var(--blue-hover);
   --color-blue-on: var(--blue-on);
   --color-blue-tonal: var(--blue-tonal);
+  --color-blue-tonal-hover: var(--blue-tonal-hover);
   --color-blue-tonal-ink: var(--blue-tonal-text);
   --color-good: var(--green);
   --color-good-tonal: var(--green-tonal);
+  --color-good-border: var(--green-border);
   --color-good-solid: var(--green-solid);
   --color-bad: var(--red);
   --color-bad-tonal: var(--red-tonal);
+  --color-bad-border: var(--red-border);
   --color-bad-solid: var(--red-solid);
   --color-warn: var(--amber);
   --color-warn-tonal: var(--amber-tonal);
   --color-warn-solid: var(--amber-solid);
-  --font-sans: 'Google Sans', 'Google Sans Text', 'Product Sans', Roboto, 'Segoe UI',
+  --font-sans: 'Google Sans', 'Google Sans Text', var(--font-roboto), Roboto, 'Segoe UI',
     system-ui, -apple-system, Arial, sans-serif;
-  --font-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: var(--font-roboto-mono), 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo,
+    Consolas, monospace;
 }
 
 * {
@@ -112,7 +122,8 @@ body {
 .card {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 24px;
+  border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .focus-ring:focus-visible {

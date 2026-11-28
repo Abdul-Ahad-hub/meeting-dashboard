@@ -20,6 +20,8 @@ export function toWindow(r: RecordDTO): Window {
     partial: r.partial,
     skipReason: r.skipReason,
   }
+  if (r.status === 'pending') return { ...base, state: 'pending', value: null }
+  if (r.status === 'failed') return { ...base, state: 'failed', value: null }
   if (r.status !== 'inferred') return { ...base, state: 'no-face', value: null }
 
   const engaged = ENGAGED_LEVELS.has(String(r.engagementLabel).trim().toLowerCase())
@@ -54,7 +56,7 @@ export type SessionStats = {
 }
 
 export function computeStats(windows: Window[]): SessionStats {
-  const inferred = windows.filter((w) => w.state !== 'no-face')
+  const inferred = windows.filter((w) => w.state === 'engaged' || w.state === 'not-engaged')
   const engaged = inferred.filter((w) => w.state === 'engaged').length
   const values = inferred.map((w) => w.value as number)
   const frames = windows.reduce((s, w) => s + w.framesFilled, 0)
@@ -128,6 +130,8 @@ export const STATE_META: Record<WindowState, { label: string; tone: Tone }> = {
   engaged: { label: 'Engaged', tone: 'good' },
   'not-engaged': { label: 'Not engaged', tone: 'bad' },
   'no-face': { label: 'Face not visible', tone: 'neutral' },
+  pending: { label: 'Analysing…', tone: 'warn' },
+  failed: { label: 'Failed', tone: 'bad' },
 }
 
 export function formatDuration(totalSeconds: number): string {

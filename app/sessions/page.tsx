@@ -1,12 +1,12 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
+import { RefreshCw, Search } from 'lucide-react'
 import { useSessions } from '@/lib/hooks'
 import { formatDay, meetingLabel, sessionScore } from '@/lib/engagement'
 import type { SessionDTO } from '@/lib/types'
 import { SessionRow } from '@/components/session-row'
-import { Card, EmptyState, ErrorState, Skeleton } from '@/components/ui'
+import { Card, EmptyState, ErrorState, Skeleton, buttonClass } from '@/components/ui'
 import { cn } from '@/lib/utils'
 
 const FILTERS = [
@@ -38,9 +38,20 @@ export default function SessionsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="pt-2">
-        <h1 className="text-[28px] leading-9 text-ink">Sessions</h1>
-        <p className="text-sm text-ink-3">Every meeting your extension has recorded.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div>
+          <h1 className="text-[28px] leading-9 text-ink">Sessions</h1>
+          <p className="text-sm text-ink-3">Every meeting your extension has recorded.</p>
+        </div>
+        <button
+          onClick={reload}
+          disabled={loading}
+          className={cn(buttonClass('outlined'), 'h-9 px-4 text-xs')}
+          aria-label="Refresh sessions"
+        >
+          <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+          <span>Refresh</span>
+        </button>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -51,18 +62,24 @@ export default function SessionsPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by meeting code"
-            className="focus-ring h-12 w-full rounded-full bg-surface-3/70 pr-4 pl-12 text-sm text-ink placeholder:text-ink-3 focus:bg-surface"
+            className="focus-ring h-11 w-full rounded-full border border-line-subtle bg-surface pr-4 pl-11 text-sm text-ink placeholder:text-ink-3"
           />
         </label>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="group" aria-label="Filter by rating">
+        <div
+          className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+          role="group"
+          aria-label="Filter by rating"
+        >
           {FILTERS.map((f) => (
             <button
               key={f.id}
               onClick={() => setFilter(f.id)}
               aria-pressed={filter === f.id}
               className={cn(
-                'focus-ring h-9 shrink-0 rounded-lg border px-3 text-sm',
-                filter === f.id ? 'border-transparent bg-blue-tonal text-blue-tonal-ink' : 'border-line text-ink-2 hover:bg-surface-2',
+                'focus-ring h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium transition-colors',
+                filter === f.id
+                  ? 'border-transparent bg-blue-tonal text-blue-tonal-ink'
+                  : 'border-line bg-surface text-ink-2 hover:bg-surface-2',
               )}
             >
               {f.label}
@@ -76,7 +93,15 @@ export default function SessionsPage() {
       ) : error ? (
         <ErrorState message={error} onRetry={reload} />
       ) : (data ?? []).length === 0 ? (
-        <EmptyState title="No sessions yet" body="Sessions appear here after the extension saves a call." />
+        <EmptyState
+          title="No sessions yet"
+          body="Sessions appear here after the extension saves a call."
+          action={
+            <button onClick={reload} className={buttonClass('tonal')}>
+              <RefreshCw className="size-4" /> Check again
+            </button>
+          }
+        />
       ) : groups.length === 0 ? (
         <EmptyState title="No matches" body="Try a different meeting code or filter." />
       ) : (
