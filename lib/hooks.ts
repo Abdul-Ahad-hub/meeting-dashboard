@@ -1,10 +1,22 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ApiError, fetchSessionReport, fetchSessions } from './api'
+import {
+  ApiError,
+  fetchMeetingReport,
+  fetchMeetings,
+  fetchSessionReport,
+  fetchSessions,
+} from './api'
 import { useAuth } from './auth'
 import { toWindows } from './engagement'
-import type { SessionDTO, SessionReportDTO, Window } from './types'
+import type {
+  MeetingReportDTO,
+  MeetingSummaryDTO,
+  SessionDTO,
+  SessionReportDTO,
+  Window,
+} from './types'
 
 type Async<T> = {
   data: T | null
@@ -14,7 +26,10 @@ type Async<T> = {
 }
 
 /** Runs an authenticated request, signing the user out if the backend rejects the token. */
-function useAuthed<T>(load: (token: string, signal: AbortSignal) => Promise<T>, deps: unknown[]): Async<T> {
+function useAuthed<T>(
+  load: (token: string, signal: AbortSignal) => Promise<T>,
+  deps: unknown[],
+): Async<T> {
   const { token, signOut } = useAuth()
   const [state, setState] = useState<{ data: T | null; loading: boolean; error: string | null }>({
     data: null,
@@ -47,8 +62,18 @@ function useAuthed<T>(load: (token: string, signal: AbortSignal) => Promise<T>, 
 
 export const useSessions = (): Async<SessionDTO[]> => useAuthed(fetchSessions, [])
 
-export function useSessionReport(sessionId: string): Async<SessionReportDTO> & { windows: Window[] } {
-  const result = useAuthed((token, signal) => fetchSessionReport(sessionId, token, signal), [sessionId])
+export function useSessionReport(
+  sessionId: string,
+): Async<SessionReportDTO> & { windows: Window[] } {
+  const result = useAuthed(
+    (token, signal) => fetchSessionReport(sessionId, token, signal),
+    [sessionId],
+  )
   const windows = useMemo(() => (result.data ? toWindows(result.data.records) : []), [result.data])
   return { ...result, windows }
 }
+
+export const useMeetings = (): Async<MeetingSummaryDTO[]> => useAuthed(fetchMeetings, [])
+
+export const useMeetingReport = (id: string): Async<MeetingReportDTO> =>
+  useAuthed((token, signal) => fetchMeetingReport(id, token, signal), [id])

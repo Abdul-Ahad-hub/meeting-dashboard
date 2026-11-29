@@ -2,78 +2,97 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Activity, Camera, Clock, RefreshCw, Video } from 'lucide-react'
+import { Activity, CalendarClock, Clock, ListChecks, RefreshCw, Users, Video } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
-import { useSessions } from '@/lib/hooks'
+import { useMeetings, useSessions } from '@/lib/hooks'
 import {
-  byHour,
-  byRole,
   formatDate,
   formatDay,
   formatDuration,
-  formatHour,
+  formatTime,
   meetingLabel,
   sessionDurationSeconds,
   sessionScore,
   toneFor,
 } from '@/lib/engagement'
-import type { SessionDTO } from '@/lib/types'
-import { BarRow, Donut, TrendChart, type ChartPoint } from '@/components/charts'
-import { SessionRow } from '@/components/session-row'
-import { Card, EmptyState, ErrorState, PageSkeleton, Stat, TONE_SOLID, buttonClass } from '@/components/ui'
+import type { MeetingSummaryDTO } from '@/lib/types'
+import { TrendChart, type ChartPoint } from '@/components/charts'
+import { SessionRow, scoreLabel } from '@/components/session-row'
+import {
+  Card,
+  Chip,
+  EmptyState,
+  ErrorState,
+  PageSkeleton,
+  Stat,
+  buttonClass,
+} from '@/components/ui'
 import { cn } from '@/lib/utils'
 
 const average = (nums: number[]) =>
   nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : null
 
-function buildInsights(sessions: SessionDTO[]): string[] {
+function meetingTitleLabel(m: MeetingSummaryDTO): string {
+  return m.meetingTitle || m.meetingId || 'Untitled meeting'
+}
+
+function buildHostInsights(meetings: MeetingSummaryDTO[]): string[] {
   const insights: string[] = []
-  const scored = sessions.filter((s) => sessionScore(s) !== null)
+  const noAgenda = meetings.filter((m) => m.agendaCount === 0).length
+  if (noAgenda > 0) {
+    insights.push(
+      `${noAgenda} of your ${meetings.length} meeting${meetings.length === 1 ? '' : 's'} had no agenda topics defined. Click "Define agenda" in the extension or inside any report to track engagement per discussion topic.`,
+    )
+  }
+  const scored = meetings.filter((m) => m.avgEngagement !== null)
   if (scored.length >= 2) {
-    const chrono = [...scored].sort((a, b) => +new Date(a.savedAt) - +new Date(b.savedAt))
-    const recent = average(chrono.slice(-3).map((s) => sessionScore(s)!))!
-    const earlier = chrono.slice(0, -3).map((s) => sessionScore(s)!)
+    const chrono = [...scored].sort((a, b) => +new Date(a.startedAt) - +new Date(b.startedAt))
+    const recent = average(chrono.slice(-3).map((m) => m.avgEngagement!))!
+    const earlier = chrono.slice(0, -3).map((m) => m.avgEngagement!)
     if (earlier.length) {
       const diff = recent - average(earlier)!
-      if (Math.abs(diff) >= 3)
+      if (Math.abs(diff) >= 3) {
         insights.push(
-          `Your last ${Math.min(3, chrono.length)} meetings are ${Math.abs(diff)} points ${diff > 0 ? 'higher' : 'lower'} than your earlier average.`,
+          `Your last ${Math.min(3, chrono.length)} hosted meetings are ${Math.abs(diff)} points ${diff > 0 ? 'higher' : 'lower'} than your earlier average.`,
         )
+      }
     }
   }
-  const hours = byHour(sessions)
-  if (hours.length >= 2) {
-    const best = [...hours].sort((a, b) => b.average - a.average)[0]
+  const attScores = meetings.map((m) => m.avgAttendance).filter((n): n is number => n !== null)
+  const avgAtt = average(attScores)
+  if (avgAtt !== null && avgAtt < 80) {
     insights.push(
-      `You tend to be most engaged around ${formatHour(best.hour)} (${best.average} on average).`,
+      `Average participant attendance across meetings is ${avgAtt}%. Open any meeting report to see late joiners and early leavers.`,
     )
   }
-  const frames = sessions.reduce((s, x) => s + x.framesCaptured, 0)
-  const faces = sessions.reduce((s, x) => s + x.framesWithFace, 0)
-  if (frames > 0 && faces / frames < 0.7)
-    insights.push(
-      `Your face was visible in only ${Math.round((faces / frames) * 100)}% of captured frames. Better lighting or camera position will make scores more reliable.`,
-    )
-  const unsent = sessions.reduce((s, x) => s + x.windowsUnsent, 0)
-  if (unsent > 0)
-    insights.push(
-      `${unsent} analysis window${unsent > 1 ? 's' : ''} could not be delivered and are missing from the stats.`,
-    )
   return insights
 }
 
 export default function OverviewPage() {
   const { user } = useAuth()
   const router = useRouter()
-  const { data: sessions, loading, error, reload } = useSessions()
+  const { data: meetings, loading: mLoading, error: mError, reload: reloadMeetings } = useMeetings()
+  const { data: sessions, loading: sLoading, error: sError, reload: reloadSessions } = useSessions()
 
-  if (loading && !sessions) return <PageSkeleton />
-  if (error) return <ErrorState message={error} onRetry={reload} />
-  if (!sessions || sessions.length === 0)
+  const loading = mLoading || sLoading
+  const error = mError || sError
+  const reload = () => {
+    reloadMeetings()
+    reloadSessions()
+  }
+
+  if (loading && !meetings && !sessions) return <PageSkeleton />
+  if (error && !meetings && !sessions) return <ErrorState message={error} onRetry={reload} />
+
+  const hasMeetings = (meetings?.length ?? 0) > 0
+  const hasSessions = (sessions?.length ?? 0) > 0
+  const first = user?.name?.split(' ')[0] || 'there'
+
+  if (!hasMeetings && !hasSessions) {
     return (
       <EmptyState
-        title="No sessions yet"
-        body="Join a Google Meet call with the Meet Recorder extension and your camera on. Your first session shows up here once it's saved."
+        title="No hosted meetings yet"
+        body="Join a Google Meet call as host and click Start analysis in the extension. Once concluded, full participant engagement and attendance reports appear here."
         action={
           <button onClick={reload} className={buttonClass('tonal')}>
             <RefreshCw className="size-4" /> Check again
@@ -81,14 +100,153 @@ export default function OverviewPage() {
         }
       />
     )
+  }
 
-  const chrono = [...sessions].sort((a, b) => +new Date(a.savedAt) - +new Date(b.savedAt))
+  // Host-first overview when meetings exist
+  if (hasMeetings && meetings) {
+    const chrono = [...meetings].sort((a, b) => +new Date(a.startedAt) - +new Date(b.startedAt))
+    const engScores = chrono.map((m) => m.avgEngagement).filter((n): n is number => n !== null)
+    const attScores = chrono.map((m) => m.avgAttendance).filter((n): n is number => n !== null)
+    const totalParticipants = meetings.reduce((sum, m) => sum + m.participantCount, 0)
+    const avgEng = average(engScores)
+    const avgAtt = average(attScores)
+
+    const points: ChartPoint[] = chrono.slice(-30).map((m) => ({
+      id: m.id,
+      label: new Date(m.startedAt).toLocaleDateString([], { month: 'short', day: 'numeric' }),
+      value: m.avgEngagement,
+      title: `${meetingTitleLabel(m)} · ${m.avgEngagement ?? '–'}`,
+      detail: `${formatDate(m.startedAt)} · ${m.participantCount} participant${m.participantCount === 1 ? '' : 's'}`,
+    }))
+
+    const insights = buildHostInsights(meetings)
+
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div>
+            <h1 className="text-[28px] leading-9 text-ink">Hi {first}</h1>
+            <p className="text-sm text-ink-3">
+              Host overview across your analyzed Google Meet calls.
+            </p>
+          </div>
+          <button
+            onClick={reload}
+            disabled={loading}
+            className={cn(buttonClass('outlined'), 'h-9 px-4 text-xs')}
+            aria-label="Refresh overview"
+          >
+            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat
+            label="Hosted meetings"
+            value={meetings.length}
+            hint={`since ${formatDay(chrono[0].startedAt)}`}
+            icon={<Video className="size-4" />}
+          />
+          <Stat
+            label="Avg. engagement"
+            value={avgEng === null ? '–' : `${avgEng}%`}
+            hint="across meetings"
+            icon={<Activity className="size-4" />}
+          />
+          <Stat
+            label="Avg. attendance"
+            value={avgAtt === null ? '–' : `${avgAtt}%`}
+            hint="join to conclude"
+            icon={<CalendarClock className="size-4" />}
+          />
+          <Stat
+            label="Participants"
+            value={totalParticipants}
+            hint="total tracked attendees"
+            icon={<Users className="size-4" />}
+          />
+        </div>
+
+        <Card
+          title="Group engagement trend"
+          subtitle="Overall meeting engagement over your recent calls. Click a point to open its report."
+        >
+          <TrendChart points={points} onSelect={(id) => router.push(`/meetings/${id}`)} />
+        </Card>
+
+        {insights.length > 0 && (
+          <Card title="Host highlights">
+            <ul className="space-y-2 text-sm text-ink-2">
+              {insights.map((t) => (
+                <li key={t} className="flex gap-3 rounded-2xl bg-surface-2 px-4 py-3">
+                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blue" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+
+        <Card
+          title="Recent hosted meetings"
+          action={
+            <Link href="/meetings" className={buttonClass('text')}>
+              View all
+            </Link>
+          }
+        >
+          <div className="-mx-3 divide-y divide-line-subtle">
+            {meetings.slice(0, 5).map((m) => (
+              <Link
+                key={m.id}
+                href={`/meetings/${m.id}`}
+                className="focus-ring flex items-center gap-4 rounded-2xl px-3 py-3 transition-colors hover:bg-surface-2"
+              >
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-blue-tonal text-blue-tonal-ink">
+                  <Users className="size-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-sm font-medium text-ink">
+                      {meetingTitleLabel(m)}
+                    </span>
+                    <span className="rounded-full border border-line-subtle bg-surface-2 px-2 py-0.5 font-mono text-[11px] text-ink-2">
+                      {m.meetingId}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-ink-3">
+                    {formatTime(m.startedAt)} · {formatDuration(m.durationSeconds)} ·{' '}
+                    {m.participantCount} participant{m.participantCount === 1 ? '' : 's'}
+                    {m.avgAttendance !== null ? ` · ${m.avgAttendance}% attendance` : ''}
+                  </span>
+                </span>
+                <div className="flex items-center gap-2">
+                  {m.agendaCount > 0 && (
+                    <span className="hidden items-center gap-1 rounded-full bg-surface-3 px-2.5 py-1 text-[11px] text-ink-2 sm:inline-flex">
+                      <ListChecks className="size-3" /> {m.agendaCount} topics
+                    </span>
+                  )}
+                  <Chip tone={toneFor(m.avgEngagement)} dot={m.avgEngagement !== null}>
+                    {m.avgEngagement === null
+                      ? scoreLabel(null)
+                      : `${scoreLabel(m.avgEngagement)} · ${m.avgEngagement}`}
+                  </Chip>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      </div>
+    )
+  }
+
+  // Fallback to individual sessions if only direct session records exist
+  const list = sessions ?? []
+  const chrono = [...list].sort((a, b) => +new Date(a.savedAt) - +new Date(b.savedAt))
   const scores = chrono.map(sessionScore).filter((n): n is number => n !== null)
-  const totalSeconds = sessions.reduce((s, x) => s + sessionDurationSeconds(x), 0)
-  const frames = sessions.reduce((s, x) => s + x.framesCaptured, 0)
-  const faces = sessions.reduce((s, x) => s + x.framesWithFace, 0)
+  const totalSeconds = list.reduce((s, x) => s + sessionDurationSeconds(x), 0)
   const avg = average(scores)
-
   const points: ChartPoint[] = chrono.slice(-30).map((s) => {
     const score = sessionScore(s)
     return {
@@ -100,42 +258,25 @@ export default function OverviewPage() {
     }
   })
 
-  const outcomes = [
-    { label: 'Engaged', value: scores.filter((n) => n >= 65).length, color: TONE_SOLID.good },
-    { label: 'Mixed', value: scores.filter((n) => n >= 45 && n < 65).length, color: TONE_SOLID.warn },
-    { label: 'Low', value: scores.filter((n) => n < 45).length, color: TONE_SOLID.bad },
-    { label: 'Not analysed', value: sessions.length - scores.length, color: TONE_SOLID.neutral },
-  ]
-  const roles = byRole(sessions)
-  const hours = byHour(sessions)
-  const insights = buildInsights(sessions)
-  const first = user?.name.split(' ')[0]
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div>
           <h1 className="text-[28px] leading-9 text-ink">Hi {first}</h1>
-          <p className="text-sm text-ink-3">Here&apos;s how engaged you&apos;ve been across your Meet calls.</p>
+          <p className="text-sm text-ink-3">Your recorded Google Meet sessions.</p>
         </div>
         <button
           onClick={reload}
           disabled={loading}
           className={cn(buttonClass('outlined'), 'h-9 px-4 text-xs')}
-          aria-label="Refresh sessions"
         >
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
           <span>Refresh</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat
-          label="Meetings"
-          value={sessions.length}
-          hint={`since ${formatDay(chrono[0].savedAt)}`}
-          icon={<Video className="size-4" />}
-        />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Stat label="Sessions" value={list.length} icon={<Video className="size-4" />} />
         <Stat
           label="Avg. engagement"
           value={avg === null ? '–' : avg}
@@ -145,73 +286,16 @@ export default function OverviewPage() {
         <Stat
           label="Time analysed"
           value={formatDuration(totalSeconds)}
-          hint="in analysed calls"
           icon={<Clock className="size-4" />}
-        />
-        <Stat
-          label="Face visibility"
-          value={frames ? `${Math.round((faces / frames) * 100)}%` : '–'}
-          hint="of captured frames"
-          icon={<Camera className="size-4" />}
         />
       </div>
 
-      <Card title="Engagement trend" subtitle="Average engagement per meeting. Select a point to open it.">
+      <Card title="Engagement trend">
         <TrendChart points={points} onSelect={(id) => router.push(`/sessions/${id}`)} />
       </Card>
 
-      {insights.length > 0 && (
-        <Card title="Highlights">
-          <ul className="space-y-2 text-sm text-ink-2">
-            {insights.map((t) => (
-              <li key={t} className="flex gap-3 rounded-2xl bg-surface-2 px-4 py-3">
-                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blue" />
-                {t}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Meeting outcomes" subtitle="How your meetings were rated overall">
-          <Donut segments={outcomes} center={`${sessions.length}`} caption="meetings" />
-        </Card>
-        <Card title="By role" subtitle="Average engagement when hosting vs. attending">
-          <div className="space-y-4">
-            {roles.map((r) => (
-              <BarRow
-                key={r.role}
-                label={r.role}
-                value={r.average ?? 0}
-                suffix=""
-                color={TONE_SOLID[toneFor(r.average)]}
-                note={`${r.sessions}×`}
-              />
-            ))}
-          </div>
-          {hours.length > 1 && (
-            <>
-              <h3 className="mt-7 mb-3 text-sm font-medium text-ink">By time of day</h3>
-              <div className="space-y-3">
-                {hours.map((h) => (
-                  <BarRow
-                    key={h.hour}
-                    label={formatHour(h.hour)}
-                    value={h.average}
-                    suffix=""
-                    color={TONE_SOLID[toneFor(h.average)]}
-                    note={`${h.sessions}×`}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-        </Card>
-      </div>
-
       <Card
-        title="Recent meetings"
+        title="Recent sessions"
         action={
           <Link href="/sessions" className={buttonClass('text')}>
             View all
@@ -219,7 +303,7 @@ export default function OverviewPage() {
         }
       >
         <div className="-mx-3 divide-y divide-line-subtle">
-          {sessions.slice(0, 5).map((s) => (
+          {list.slice(0, 5).map((s) => (
             <SessionRow key={s.sessionId} session={s} />
           ))}
         </div>

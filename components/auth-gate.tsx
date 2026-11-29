@@ -1,37 +1,56 @@
 'use client'
 
-import type { ReactNode } from 'react'
-import { ShieldCheck } from 'lucide-react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { LogoBadge, Shell } from './shell'
 import { ThemeToggle } from './theme-toggle'
-import { Skeleton } from './ui'
-
-function GoogleG() {
-  return (
-    <svg viewBox="0 0 48 48" className="size-[18px]" aria-hidden>
-      <path
-        fill="#EA4335"
-        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-      />
-      <path
-        fill="#4285F4"
-        d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-7.9-6.2a24 24 0 0 0 0 21.6l7.9-6.2z"
-      />
-      <path
-        fill="#34A853"
-        d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"
-      />
-    </svg>
-  )
-}
+import { Skeleton, buttonClass } from './ui'
 
 function SignIn() {
-  const { signIn, status, error, configured } = useAuth()
+  const { requestCode, verifyCode } = useAuth()
+  const [step, setStep] = useState<'email' | 'code'>('email')
+  const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
+  const [code, setCode] = useState('')
+  const [devCode, setDevCode] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function handleRequest(e: FormEvent) {
+    e.preventDefault()
+    if (!email.trim()) return
+    setError(null)
+    setBusy(true)
+    try {
+      const res = await requestCode(email.trim(), name.trim() || undefined)
+      setEmail(res.email)
+      setDevCode(res.devCode ?? null)
+      setStep('code')
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleVerify(e: FormEvent) {
+    e.preventDefault()
+    if (code.trim().length !== 6) {
+      setError('Enter the 6-digit code sent to your email.')
+      return
+    }
+    setError(null)
+    setBusy(true)
+    try {
+      await verifyCode(email, code.trim())
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="grid min-h-dvh place-items-center px-4 py-8">
       <div className="card relative w-full max-w-[440px] p-8 text-center shadow-[var(--shadow)] sm:p-10">
@@ -41,7 +60,9 @@ function SignIn() {
         <LogoBadge />
         <h1 className="mt-4 text-[22px] font-medium tracking-[-0.1px] text-ink">Meet Engagement</h1>
         <p className="mx-auto mt-2 max-w-[320px] text-[13.5px] leading-relaxed text-ink-2">
-          Sign in with your Google Account to view engagement insights from your Google Meet sessions.
+          {step === 'email'
+            ? 'Verify your host email with a 6-digit code to view meeting attendance and engagement reports.'
+            : `Enter the 6-digit verification code sent to ${email}.`}
         </p>
 
         {error && (
@@ -53,36 +74,104 @@ function SignIn() {
           </p>
         )}
 
-        {configured ? (
-          <button
-            onClick={signIn}
-            disabled={status === 'signing-in'}
-            className="focus-ring mt-6 inline-flex h-10 w-full items-center justify-center gap-2.5 rounded-full border border-line bg-surface px-4 text-[13.5px] font-medium text-ink shadow-xs transition-colors hover:bg-surface-2 disabled:opacity-60"
-          >
-            <GoogleG />
-            <span>{status === 'signing-in' ? 'Waiting for Google…' : 'Continue with Google'}</span>
-          </button>
+        {step === 'email' ? (
+          <form onSubmit={handleRequest} className="mt-6 space-y-3 text-left">
+            <div>
+              <label htmlFor="otp-email" className="mb-1 block text-xs font-medium text-ink-2">
+                Host email
+              </label>
+              <input
+                id="otp-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="focus-ring h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-ink-3"
+              />
+            </div>
+            <div>
+              <label htmlFor="otp-name" className="mb-1 block text-xs font-medium text-ink-2">
+                Your name <span className="font-normal text-ink-3">(optional)</span>
+              </label>
+              <input
+                id="otp-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your name"
+                className="focus-ring h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-ink-3"
+              />
+            </div>
+            <button type="submit" disabled={busy} className={`${buttonClass('filled')} mt-2 w-full`}>
+              <Mail className="size-4" />
+              <span>{busy ? 'Sending code…' : 'Send verification code'}</span>
+            </button>
+          </form>
         ) : (
-          <div className="mt-6 rounded-2xl bg-warn-tonal px-4 py-3 text-left text-sm text-warn">
-            Google sign-in isn&apos;t configured. Set{' '}
-            <code className="font-mono">NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> to a Web OAuth client
-            ID (see README).
-          </div>
+          <form onSubmit={handleVerify} className="mt-6 space-y-3 text-left">
+            {devCode && (
+              <div className="rounded-xl bg-warn-tonal px-3.5 py-2 text-xs text-warn">
+                Local dev mode — verification code: <strong className="font-mono">{devCode}</strong>
+              </div>
+            )}
+            <div>
+              <label htmlFor="otp-code" className="mb-1 block text-xs font-medium text-ink-2">
+                6-digit code
+              </label>
+              <input
+                id="otp-code"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="123456"
+                className="focus-ring h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-center font-mono text-xl tracking-[0.4em] text-ink placeholder:tracking-normal placeholder:text-ink-3"
+              />
+            </div>
+            <button type="submit" disabled={busy} className={`${buttonClass('filled')} w-full`}>
+              {busy ? 'Verifying…' : 'Verify & sign in'}
+            </button>
+            <div className="flex items-center justify-between pt-1 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('email')
+                  setCode('')
+                  setError(null)
+                }}
+                className="inline-flex items-center gap-1 text-ink-2 hover:text-ink"
+              >
+                <ArrowLeft className="size-3.5" /> Change email
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  requestCode(email, name.trim() || undefined)
+                    .then((res) => setDevCode(res.devCode ?? null))
+                    .catch((err) => setError((err as Error).message))
+                }
+                className="font-medium text-blue hover:underline"
+              >
+                Resend code
+              </button>
+            </div>
+          </form>
         )}
 
         <div className="mt-5 flex items-start gap-2 rounded-2xl border border-line-subtle bg-surface-2 px-3.5 py-2.5 text-left text-xs leading-relaxed text-ink-2">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ink-2" />
-          <span>
-            Scoped strictly to your Google account. You only ever see sessions recorded by your own
-            extension.
-          </span>
+          <span>Sign in with the email address you use to host Google Meet calls.</span>
         </div>
       </div>
     </div>
   )
 }
 
-/** Renders the app shell for signed-in users and the sign-in card otherwise. */
+/** Renders the app shell for signed-in users and the email OTP verification card otherwise. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const { status } = useAuth()
   if (status === 'loading') {

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { LayoutDashboard, ListVideo, LogOut } from 'lucide-react'
+import { LayoutDashboard, ListVideo, LogOut, Users } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { ThemeToggle } from './theme-toggle'
@@ -40,6 +40,7 @@ export function LogoBadge({ className }: { className?: string }) {
 
 const NAV = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
+  { href: '/meetings', label: 'Meetings', icon: Users },
   { href: '/sessions', label: 'Sessions', icon: ListVideo },
 ]
 

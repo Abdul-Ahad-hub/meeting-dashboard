@@ -1,7 +1,10 @@
 'use client'
 
 import { useId, useState } from 'react'
+import { toneFor } from '@/lib/engagement'
+import type { TopicBreakdownDTO } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { TONE_SOLID } from './ui'
 
 export type ChartPoint = {
   id: string
@@ -34,10 +37,10 @@ export function TrendChart({
   const [hover, setHover] = useState<string | null>(null)
   const innerW = W - PAD.left - PAD.right
   const innerH = H - PAD.top - PAD.bottom
-  const x = (i: number) => PAD.left + (points.length <= 1 ? innerW / 2 : (i / (points.length - 1)) * innerW)
+  const x = (i: number) =>
+    PAD.left + (points.length <= 1 ? innerW / 2 : (i / (points.length - 1)) * innerW)
   const y = (v: number) => PAD.top + (1 - v / 100) * innerH
 
-  // Split into continuous runs so gaps (null) break the line.
   const runs: { i: number; v: number }[][] = []
   points.forEach((p, i) => {
     if (p.value === null) {
@@ -73,7 +76,14 @@ export function TrendChart({
 
         {[0, 25, 50, 75, 100].map((t) => (
           <g key={t}>
-            <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--grid)" strokeWidth="1" />
+            <line
+              x1={PAD.left}
+              x2={W - PAD.right}
+              y1={y(t)}
+              y2={y(t)}
+              stroke="var(--grid)"
+              strokeWidth="1"
+            />
             <text x={PAD.left - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--text-3)">
               {t}
             </text>
@@ -85,12 +95,27 @@ export function TrendChart({
           .map((run, k) => (
             <g key={k}>
               <path d={areaFor(run)} fill={`url(#${gradientId})`} />
-              <path d={lineFor(run)} fill="none" stroke="var(--blue)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+              <path
+                d={lineFor(run)}
+                fill="none"
+                stroke="var(--blue)"
+                strokeWidth="2.5"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
             </g>
           ))}
 
         {activeIndex >= 0 && (
-          <line x1={x(activeIndex)} x2={x(activeIndex)} y1={PAD.top} y2={y(0)} stroke="var(--blue)" strokeOpacity="0.4" strokeDasharray="3 3" />
+          <line
+            x1={x(activeIndex)}
+            x2={x(activeIndex)}
+            y1={PAD.top}
+            y2={y(0)}
+            stroke="var(--blue)"
+            strokeOpacity="0.4"
+            strokeDasharray="3 3"
+          />
         )}
 
         {points.map((p, i) => (
@@ -113,7 +138,7 @@ export function TrendChart({
                 <circle
                   cx={x(i)}
                   cy={y(p.value)}
-                  r={Math.max(10, Math.min(18, innerW / points.length / 2))}
+                  r={Math.max(10, Math.min(18, innerW / Math.max(1, points.length) / 2))}
                   fill="transparent"
                   className={cn('focus:outline-none', onSelect && 'cursor-pointer')}
                   tabIndex={0}
@@ -148,9 +173,103 @@ export function TrendChart({
   )
 }
 
+function fmtTopicMin(n: number) {
+  const r = Math.round((Number(n) || 0) * 10) / 10
+  return Number.isInteger(r) ? String(r) : r.toFixed(1)
+}
+
+/** Engagement breakdown across host-defined meeting agenda topics. */
+export function TopicChart({ topics }: { topics: TopicBreakdownDTO[] }) {
+  const maxEnd = topics.reduce((max, t) => Math.max(max, Number(t.endMin) || 0), 0)
+  const totalSpan = Math.max(
+    1,
+    topics.reduce((sum, t) => sum + Math.max(0.5, (Number(t.endMin) || 0) - (Number(t.startMin) || 0)), 0),
+  )
+
+  return (
+    <div className="space-y-4">
+      {topics.length > 0 && (
+        <div className="rounded-2xl border border-line-subtle bg-surface-2 px-4 py-3">
+          <div className="flex h-3 gap-1 overflow-hidden rounded-full bg-surface-3">
+            {topics.map((t) => {
+              const span = Math.max(0.5, (Number(t.endMin) || 0) - (Number(t.startMin) || 0))
+              const tone = toneFor(t.avgEngagement)
+              return (
+                <div
+                  key={t.id}
+                  title={`${t.title} (${fmtTopicMin(t.startMin)}–${fmtTopicMin(t.endMin)} min): ${
+                    t.avgEngagement === null ? 'No data' : `${t.avgEngagement}%`
+                  }`}
+                  className="first:rounded-l-full last:rounded-r-full transition-all"
+                  style={{
+                    width: `${(span / totalSpan) * 100}%`,
+                    background: TONE_SOLID[tone],
+                    opacity: t.avgEngagement === null ? 0.35 : 0.9,
+                  }}
+                />
+              )
+            })}
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-ink-3">
+            <span>0m</span>
+            <span>{fmtTopicMin(maxEnd)}m</span>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {topics.map((t) => {
+          const tone = toneFor(t.avgEngagement)
+          const val = t.avgEngagement ?? 0
+          const duration = Math.max(0, (Number(t.endMin) || 0) - (Number(t.startMin) || 0))
+          return (
+            <div key={t.id} className="rounded-2xl bg-surface-2 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <div className="min-w-0">
+                  <span className="font-medium text-ink">{t.title}</span>
+                  <span className="ml-2 font-mono text-xs text-ink-3">
+                    {fmtTopicMin(t.startMin)}–{fmtTopicMin(t.endMin)} min ({fmtTopicMin(duration)}m)
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-xs text-ink-2">
+                  <span>
+                    {t.windowCount === 0
+                      ? 'No samples in this time range'
+                      : `${t.participantCount} participant${t.participantCount === 1 ? '' : 's'} · ${t.windowCount} window${t.windowCount === 1 ? '' : 's'}`}
+                  </span>
+                  <span className="min-w-10 text-right text-sm font-medium text-ink">
+                    {t.avgEngagement === null ? '–' : `${t.avgEngagement}%`}
+                  </span>
+                </div>
+              </div>
+              <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface-3">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: t.avgEngagement === null ? '0%' : `${Math.max(3, Math.min(100, val))}%`,
+                    background: TONE_SOLID[tone],
+                  }}
+                />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export type Segment = { label: string; value: number; color: string }
 
-export function Donut({ segments, center, caption }: { segments: Segment[]; center: string; caption: string }) {
+export function Donut({
+  segments,
+  center,
+  caption,
+}: {
+  segments: Segment[]
+  center: string
+  caption: string
+}) {
   const total = segments.reduce((s, x) => s + x.value, 0)
   const r = 52
   const c = 2 * Math.PI * r
@@ -196,7 +315,9 @@ export function Donut({ segments, center, caption }: { segments: Segment[]; cent
             </span>
             <span className="text-ink">
               {s.value}
-              {total > 0 && <span className="ml-1 text-ink-3">· {Math.round((s.value / total) * 100)}%</span>}
+              {total > 0 && (
+                <span className="ml-1 text-ink-3">· {Math.round((s.value / total) * 100)}%</span>
+              )}
             </span>
           </li>
         ))}
@@ -222,7 +343,10 @@ export function BarRow({
     <div className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 text-sm">
       <span className="truncate text-ink-2 capitalize">{label}</span>
       <div className="h-2.5 overflow-hidden rounded-full bg-surface-3">
-        <div className="h-full rounded-full" style={{ width: `${Math.max(2, Math.min(100, value))}%`, background: color }} />
+        <div
+          className="h-full rounded-full"
+          style={{ width: `${Math.max(2, Math.min(100, value))}%`, background: color }}
+        />
       </div>
       <span className="w-20 text-right text-ink">
         {value}
