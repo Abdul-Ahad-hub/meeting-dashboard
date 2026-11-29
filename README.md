@@ -28,7 +28,7 @@ npm run dev
 
 | Variable | Purpose |
 |----------|---------|
-| `NEXT_PUBLIC_API_URL` | Google Meet Wrapper backend base URL. Defaults to `https://google-meet-engagement-analysis-wrapper.vercel.app`. |
+| `NEXT_PUBLIC_API_URL` | Google Meet Wrapper backend base URL. Defaults to `https://google-meet-engagement-analysis-wra.vercel.app`. |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google OAuth **Web application** client ID. |
 
 ### Google sign-in
